@@ -89,12 +89,15 @@ describe("rate limit (429)", () => {
     assert.equal((await srv.peticion("/api/v1/soporte", { token })).status, 200);
   });
 
-  it("general: corta cualquier ruta al superar el maximo por ventana", async () => {
+  it("general: corta cualquier ruta al superar el maximo por ventana, salvo el health check", async () => {
     let ultimo;
     for (let i = 0; i < 45; i += 1) {
-      ultimo = await srv.peticion("/api/health");
+      ultimo = await srv.peticion("/api/v1/auth/me");
     }
     assert.equal(ultimo.status, 429);
+
+    // el hosting y el aviso de "despertando servidor" siempre pueden consultar el estado
+    assert.equal((await srv.peticion("/api/health")).status, 200);
   });
 });
 

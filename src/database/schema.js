@@ -1,6 +1,7 @@
-// definicion de las 7 tablas del sistema (idempotente con IF NOT EXISTS).
+// definicion de las 9 tablas del sistema (idempotente con IF NOT EXISTS).
 // novedades v2: control de sesion y bloqueo en usuarios, dueño de cada ticket (userId)
-// y columnas externalId / fotoUrl para sincronizar datos reales de colo-colo en la fase 2.
+// columnas externalId / fotoUrl para vincular datos reales de colo-colo, y las tablas external_cache
+// (ultimo snapshot valido de cada recurso externo) y api_quota (contador diario de peticiones por fuente).
 // nota: no dependemos de ON DELETE CASCADE porque en turso remoto cada peticion es una conexion nueva;
 // los borrados relacionados se hacen explicitos en los repositorios.
 
@@ -116,6 +117,21 @@ export const SENTENCIAS_ESQUEMA = [
     fecha TEXT NOT NULL,
     estado TEXT NOT NULL,
     respuestaTecnica TEXT
+  )`,
+
+  `CREATE TABLE IF NOT EXISTS external_cache (
+    clave TEXT PRIMARY KEY,
+    fuente TEXT NOT NULL,
+    datosJson TEXT NOT NULL,
+    actualizadoEn TEXT NOT NULL,
+    expiraEn TEXT NOT NULL
+  )`,
+
+  `CREATE TABLE IF NOT EXISTS api_quota (
+    fuente TEXT NOT NULL,
+    dia TEXT NOT NULL,
+    usadas INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (fuente, dia)
   )`,
 
   "CREATE INDEX IF NOT EXISTS idx_directrices_jugador ON directrices(jugadorId)",

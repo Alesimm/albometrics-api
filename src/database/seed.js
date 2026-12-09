@@ -7,6 +7,7 @@ import { ENV } from "../config/env.js";
 import { initDb, consultarUno, ejecutarLote, sentenciaInsertar } from "./db.js";
 import { buscarUsuarioPorCorreo } from "../repositories/usuariosRepository.js";
 import { crearUsuario } from "../services/authService.js";
+import { limpiarCuotasAntiguas } from "../external/cuota.js";
 import {
   JUGADORES_SEED,
   DIRECTRICES_SEED,
@@ -16,7 +17,8 @@ import {
   SOPORTE_SEED,
 } from "./datosBase.js";
 
-const TABLAS_DEPORTIVAS = ["directrices", "registros_medicos", "tickets_soporte", "formaciones", "partidos", "jugadores"];
+// "npm run seed" tambien borra la cache externa para que la proxima sincronizacion parta limpia
+const TABLAS_DEPORTIVAS = ["external_cache", "directrices", "registros_medicos", "tickets_soporte", "formaciones", "partidos", "jugadores"];
 
 // adapta partidos y formaciones a sus columnas json
 function filaPartido({ goleadores, goleadoresRival, estadisticas, ...resto }) {
@@ -73,6 +75,7 @@ export async function inicializarBase() {
   await initDb();
   const datosCargados = await sembrarDatosBase();
   const adminCreado = await asegurarAdminInicial();
+  await limpiarCuotasAntiguas();
 
   if (ENV.NODE_ENV === "test") return;
   if (datosCargados) console.log("[seed] datos deportivos de ejemplo cargados.");

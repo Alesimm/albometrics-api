@@ -29,6 +29,8 @@ const esquemaEnv = z.object({
   SEED_ADMIN_EMAIL: z.email("SEED_ADMIN_EMAIL debe ser un correo valido.").optional(),
   SEED_ADMIN_PASSWORD: z.string().min(12, "SEED_ADMIN_PASSWORD debe tener al menos 12 caracteres.").optional(),
   SEED_ADMIN_NOMBRE: z.string().default("Administrador AlboMetrics"),
+  // on: al arrancar sincroniza plantel y partidos con las fuentes externas (respeta cache y cuota)
+  SYNC_EXTERNO: z.enum(["on", "off"]).default("on"),
 });
 
 // lee y valida las variables de entorno; lanza un error claro si algo no cumple

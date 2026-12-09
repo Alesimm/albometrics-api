@@ -5,6 +5,7 @@ import { Router } from "express";
 import * as auth from "../controllers/authController.js";
 import { verificarToken, autorizarRoles } from "../middlewares/auth.js";
 import { validar } from "../middlewares/validar.js";
+import { paramsId } from "../validators/comunes.js";
 import { loginSchema, cambiarPasswordSchema, crearUsuarioSchema } from "../validators/authValidator.js";
 
 export const authRouter = Router();
@@ -19,3 +20,4 @@ export const usuariosRouter = Router();
 usuariosRouter.use(verificarToken, autorizarRoles("ADMIN"));
 usuariosRouter.get("/", auth.listarUsuarios);
 usuariosRouter.post("/", validar({ body: crearUsuarioSchema }), auth.crearUsuario);
+usuariosRouter.delete("/:id", validar({ params: paramsId }), auth.eliminarUsuario);

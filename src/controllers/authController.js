@@ -39,3 +39,9 @@ export async function crearUsuario(req, res) {
   const usuario = await authService.crearUsuario(req.validado.body);
   res.status(201).json({ ok: true, mensaje: "Cuenta creada correctamente.", usuario });
 }
+
+// delete /api/v1/usuarios/:id -> elimina una cuenta (solo admin, nunca la propia)
+export async function eliminarUsuario(req, res) {
+  const usuario = await authService.eliminarUsuario(req.validado.params.id, req.usuario.id);
+  res.json({ ok: true, mensaje: `Cuenta de ${usuario.nombre} eliminada.` });
+}

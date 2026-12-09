@@ -1,5 +1,5 @@
 // construye la aplicacion express con todas las capas de seguridad.
-// orden: helmet -> cors (lista blanca) -> limite general -> json (100kb) -> rutas -> 404 -> errores.
+// orden: helmet -> cors (lista blanca) -> health -> limite general -> json (100kb) -> rutas -> 404 -> errores.
 // crearApp recibe opciones para que las pruebas usen limites bajos u otros origenes permitidos.
 
 import express from "express";
@@ -8,7 +8,7 @@ import helmet from "helmet";
 import { ENV } from "./config/env.js";
 import { crearLimitadores } from "./middlewares/limitadores.js";
 import { rutaNoEncontrada, manejadorErrores } from "./middlewares/errores.js";
-import { crearRouterApi } from "./routes/index.js";
+import { crearRouterApi, estadoServicio } from "./routes/index.js";
 
 export function crearApp({ limites = {}, origenesPermitidos = ENV.FRONTEND_URL } = {}) {
   const app = express();
@@ -37,6 +37,8 @@ export function crearApp({ limites = {}, origenesPermitidos = ENV.FRONTEND_URL }
       maxAge: 600,
     })
   );
+
+  app.get("/api/health", estadoServicio);
 
   app.use(limitadores.general);
   app.use(express.json({ limit: "100kb" }));

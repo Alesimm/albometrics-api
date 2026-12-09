@@ -1,0 +1,27 @@
+# blueprint de render (plan gratuito). en render: New > Blueprint > elegir este repositorio.
+# las variables con "sync: false" se completan a mano en el panel (nunca se guardan en el repositorio).
+services:
+  - type: web
+    name: albometrics-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # libsql://<base>-<organizacion>.turso.io
+      - key: DATABASE_AUTH_TOKEN
+        sync: false # token de la base en turso
+      - key: FRONTEND_URL
+        sync: false # https://<proyecto>.vercel.app
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false # 12+ caracteres con letras y numeros
