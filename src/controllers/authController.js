@@ -1,55 +1,41 @@
-// controlador que maneja el inicio de sesion y la consulta del perfil actual.
-// login valida correo y contraseña contra la base de datos y entrega un token jwt.
-// me devuelve los datos del usuario dueño del token para mantener la sesion al recargar la pagina.
+// controlador de autenticacion y cuentas: traduce http <-> authService.
 
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import { ENV } from "../config/env.js";
-import { queryOne } from "../database/db.js";
+import * as authService from "../services/authService.js";
 
-// arma el objeto del usuario sin incluir nunca la contraseña encriptada
-function usuarioPublico(fila) {
-  return {
-    id: fila.id,
-    nombre: fila.nombre,
-    correo: fila.correo,
-    rol: fila.rol,
-    cargo: fila.cargo,
-  };
+// post /api/v1/auth/login -> { token, usuario }
+export async function login(req, res) {
+  const { correo, password } = req.validado.body;
+  const sesion = await authService.iniciarSesion(correo, password);
+  res.json({ ok: true, ...sesion });
 }
 
-export function login(req, res) {
-  const { correo, password } = req.body || {};
-
-  if (!correo || !password) {
-    return res.status(400).json({ ok: false, mensaje: "Debes enviar correo y contraseña." });
-  }
-
-  const fila = queryOne("SELECT * FROM usuarios WHERE correo = ?", [String(correo).trim().toLowerCase()]);
-
-  // usamos el mismo mensaje si falla el correo o la contraseña para no dar pistas
-  if (!fila || !bcrypt.compareSync(String(password), fila.passwordHash)) {
-    return res.status(401).json({ ok: false, mensaje: "Correo o contraseña incorrectos." });
-  }
-
-  const usuario = usuarioPublico(fila);
-
-  // el token guarda el id y rol del usuario con tiempo de expiracion
-  const token = jwt.sign(usuario, ENV.JWT_SECRET, { expiresIn: ENV.JWT_EXPIRES_IN });
-
-  res.json({ ok: true, token, usuario });
+// get /api/v1/auth/me -> valida la sesion activa y entrega un token renovado
+export async function me(req, res) {
+  const sesion = await authService.renovarSesion(req.usuario.id);
+  res.json({ ok: true, ...sesion });
 }
 
-export function me(req, res) {
-  // leemos de nuevo desde la base de datos por si el usuario cambio o fue dado de baja
-  const fila = queryOne("SELECT * FROM usuarios WHERE id = ?", [req.usuario.id]);
+// post /api/v1/auth/logout -> cierre de sesion global (invalida todos los tokens de la cuenta)
+export async function logout(req, res) {
+  await authService.cerrarSesionGlobal(req.usuario.id);
+  res.json({ ok: true, mensaje: "Sesion cerrada en todos los dispositivos." });
+}
 
-  if (!fila) {
-    return res.status(401).json({ ok: false, mensaje: "El usuario ya no existe." });
-  }
+// put /api/v1/auth/password -> cambia la contraseña e invalida las demas sesiones
+export async function cambiarPassword(req, res) {
+  const { passwordActual, passwordNueva } = req.validado.body;
+  const sesion = await authService.cambiarPassword(req.usuario.id, passwordActual, passwordNueva);
+  res.json({ ok: true, mensaje: "Contraseña actualizada.", ...sesion });
+}
 
-  const usuario = usuarioPublico(fila);
-  const token = jwt.sign(usuario, ENV.JWT_SECRET, { expiresIn: ENV.JWT_EXPIRES_IN });
+// get /api/v1/usuarios -> lista de cuentas (solo admin)
+export async function listarUsuarios(req, res) {
+  const usuarios = await authService.obtenerUsuarios();
+  res.json({ ok: true, total: usuarios.length, usuarios });
+}
 
-  res.json({ ok: true, token, usuario });
+// post /api/v1/usuarios -> crea una cuenta nueva (solo admin, no hay registro publico)
+export async function crearUsuario(req, res) {
+  const usuario = await authService.crearUsuario(req.validado.body);
+  res.status(201).json({ ok: true, mensaje: "Cuenta creada correctamente.", usuario });
 }

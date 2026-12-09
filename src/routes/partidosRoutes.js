@@ -1,24 +1,21 @@
-// rutas de calendario y partidos montadas en /api/v1/partidos.
-// todos los roles autenticados pueden consultar el fixture; crear, editar o eliminar queda exclusivo para admin.
+// rutas del calendario (/api/v1/partidos).
+// todos los roles consultan el fixture; crear, editar o eliminar es solo admin.
 
 import { Router } from "express";
-import {
-  listarPartidos,
-  obtenerPartido,
-  crearPartido,
-  actualizarPartido,
-  eliminarPartido,
-} from "../controllers/partidosController.js";
-import { verificarToken, autorizarRoles } from "../middlewares/authMiddleware.js";
+import * as c from "../controllers/partidosController.js";
+import { verificarToken, autorizarRoles } from "../middlewares/auth.js";
+import { validar } from "../middlewares/validar.js";
+import { paramsId } from "../validators/comunes.js";
+import { crearPartidoSchema, actualizarPartidoSchema, filtroPartidosSchema } from "../validators/partidosValidator.js";
 
+const soloAdmin = autorizarRoles("ADMIN");
 const router = Router();
 
 router.use(verificarToken);
-
-router.get("/", listarPartidos);
-router.get("/:id", obtenerPartido);
-router.post("/", autorizarRoles("ADMIN"), crearPartido);
-router.put("/:id", autorizarRoles("ADMIN"), actualizarPartido);
-router.delete("/:id", autorizarRoles("ADMIN"), eliminarPartido);
+router.get("/", validar({ query: filtroPartidosSchema }), c.listarPartidos);
+router.get("/:id", validar({ params: paramsId }), c.obtenerPartido);
+router.post("/", soloAdmin, validar({ body: crearPartidoSchema }), c.crearPartido);
+router.put("/:id", soloAdmin, validar({ params: paramsId, body: actualizarPartidoSchema }), c.actualizarPartido);
+router.delete("/:id", soloAdmin, validar({ params: paramsId }), c.eliminarPartido);
 
 export default router;

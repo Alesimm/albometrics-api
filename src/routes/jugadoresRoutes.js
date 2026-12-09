@@ -1,31 +1,38 @@
-// rutas de plantel y directrices tacticas montadas en /api/v1/jugadores.
-// todas las rutas piden token valido y las acciones de escritura revisan el rol permitido.
+// rutas del plantel (/api/v1/jugadores), directrices sueltas (/api/v1/directrices) y v2 (/api/v2/jugadores).
+// todas piden sesion; escribir jugadores es solo admin y las directrices admin + cuerpo tecnico.
 
 import { Router } from "express";
+import * as c from "../controllers/jugadoresController.js";
+import { verificarToken, autorizarRoles } from "../middlewares/auth.js";
+import { validar } from "../middlewares/validar.js";
+import { paramsId } from "../validators/comunes.js";
 import {
-  listarJugadores,
-  obtenerJugador,
-  crearJugador,
-  actualizarJugador,
-  eliminarJugador,
-  listarDirectricesJugador,
-  crearDirectriz,
-} from "../controllers/jugadoresController.js";
-import { verificarToken, autorizarRoles } from "../middlewares/authMiddleware.js";
+  crearJugadorSchema,
+  actualizarJugadorSchema,
+  crearDirectrizSchema,
+  actualizarDirectrizSchema,
+} from "../validators/jugadoresValidator.js";
 
-const router = Router();
+const soloAdmin = autorizarRoles("ADMIN");
+const tactico = autorizarRoles("ADMIN", "CUERPO_TECNICO");
 
-// todas las rutas de jugadores requieren sesion iniciada
-router.use(verificarToken);
+export const jugadoresRouter = Router();
 
-router.get("/", listarJugadores);
-router.get("/:id", obtenerJugador);
-router.post("/", autorizarRoles("ADMIN"), crearJugador);
-router.put("/:id", autorizarRoles("ADMIN"), actualizarJugador);
-router.delete("/:id", autorizarRoles("ADMIN"), eliminarJugador);
+jugadoresRouter.use(verificarToken);
+jugadoresRouter.get("/", c.listarJugadores);
+jugadoresRouter.get("/:id", validar({ params: paramsId }), c.obtenerJugador);
+jugadoresRouter.post("/", soloAdmin, validar({ body: crearJugadorSchema }), c.crearJugador);
+jugadoresRouter.put("/:id", soloAdmin, validar({ params: paramsId, body: actualizarJugadorSchema }), c.actualizarJugador);
+jugadoresRouter.delete("/:id", soloAdmin, validar({ params: paramsId }), c.eliminarJugador);
+jugadoresRouter.get("/:id/directrices", validar({ params: paramsId }), c.listarDirectricesJugador);
+jugadoresRouter.post("/:id/directrices", tactico, validar({ params: paramsId, body: crearDirectrizSchema }), c.crearDirectriz);
 
-// subrutas de directrices tacticas por jugador
-router.get("/:id/directrices", listarDirectricesJugador);
-router.post("/:id/directrices", autorizarRoles("ADMIN", "CUERPO_TECNICO"), crearDirectriz);
+export const directricesRouter = Router();
 
-export default router;
+directricesRouter.use(verificarToken, tactico);
+directricesRouter.put("/:id", validar({ params: paramsId, body: actualizarDirectrizSchema }), c.actualizarDirectriz);
+directricesRouter.delete("/:id", validar({ params: paramsId }), c.eliminarDirectriz);
+
+export const jugadoresV2Router = Router();
+
+jugadoresV2Router.get("/", verificarToken, c.listarJugadoresV2);

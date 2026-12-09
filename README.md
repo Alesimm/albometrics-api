@@ -1,56 +1,117 @@
-# AlboMetrics v1 — Idea Inicial (Backend Base)
+# AlboMetrics API
 
-> **Versión Inicial (v1):** Este repositorio conserva el primer backend MVP de **AlboMetrics**. El desarrollo activo, evolucionado a arquitectura profesional de producción, vive en [`Alesimm/albometrics-api`](https://github.com/Alesimm/albometrics-api).
+[![CI](https://github.com/Alesimm/albometrics-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Alesimm/albometrics-api/actions/workflows/ci.yml)
 
-Backend RESTful de la plataforma deportiva **AlboMetrics (Colo-Colo)**.
+Backend REST de **AlboMetrics**, plataforma de gestión táctica, clínica y analítica deportiva enfocada en **Colo-Colo**.
+Frontend: [`Alesimm/albometrics-web`](https://github.com/Alesimm/albometrics-web).
 
-## ¿Para qué sirve?
-Reemplaza los datos simulados en memoria del frontend React (`albometrics-web`) por una **API REST real** conectada a una base de datos relacional SQLite (`cc_analytics.db`), con **autenticación por tokens JWT**, **control de permisos por rol (RBAC)** y documentación interactiva en **Swagger UI**.
+## Stack
 
-## ¿Qué incluye?
-- **Servidor y Base de Datos:** Node.js + Express + SQLite (`sql.js`) con 7 tablas relacionales (`usuarios`, `jugadores`, `directrices`, `partidos`, `formaciones`, `registros_medicos`, `tickets_soporte`) y carga inicial automática (`seed`).
-- **Seguridad JWT y Roles (RBAC):**
-  - `ADMIN` (`admin@colocolo.cl` / `colo2026`): Acceso total CRUD en todos los módulos.
-  - `CUERPO_TECNICO` (`tecnico@colocolo.cl` / `tecnico26`): Gestión operativa de directrices tácticas, formaciones y centro médico (sin borrados administrativos).
-  - `ANALISTA_LECTURA` (`consulta@colocolo.cl` / `consulta26`): Solo lectura en plantel, formaciones y calendario + creación de tickets en soporte (sin acceso clínico a `/medico`).
-- **Rutas principales (`/api/v1` y `/api/v2`):**
-  - `GET /api/health` — Estado del servidor y conteo base (pública).
-  - `POST /api/v1/auth/login` y `GET /api/v1/auth/me` — Inicio de sesión JWT y validación de sesión activa (`F5`).
-  - `/api/v1/jugadores` y `GET /api/v2/jugadores` — CRUD del plantel y listado v2 enriquecido con directrices y promedios.
-  - `/api/v1/formaciones` — Esquemas y ajustes de la pizarra táctica.
-  - `/api/v1/medico` — Fichas clínicas, fases y alta médica sincronizada con el plantel.
-  - `/api/v1/partidos` — Calendario y fixture (`?tipo=proximo` / `anterior`).
-  - `/api/v1/soporte` — Mesa de ayuda y gestión de tickets.
-- **Documentación Swagger:** Interfaz interactiva disponible en `/api-docs` con autenticación Bearer JWT.
-- **Pruebas automatizadas:** Suite con `node:test` (`tests/api.test.js`) usando base de datos aislada.
+| Capa | Tecnología |
+|---|---|
+| Runtime | Node.js 22+ (ES Modules) |
+| HTTP | Express 5 (errores async nativos) |
+| Base de datos | libSQL / SQLite con `@libsql/client` (Turso en producción, archivo local en desarrollo, `:memory:` en pruebas) |
+| Validación | Zod 4 (entorno y todas las entradas HTTP) |
+| Seguridad | JWT (HS256, 2 h) + `tokenVersion`, `bcryptjs` asíncrono, `helmet`, CORS por lista blanca, `express-rate-limit`, bloqueo progresivo de cuentas |
+| Pruebas | `node:test` (unitarias + integración HTTP) |
 
----
+## Arquitectura
 
-## Cómo ejecutarlo
+```
+src/
+├── config/env.js        # variables de entorno validadas con zod (falla al arrancar si falta algo crítico)
+├── database/            # cliente libsql, esquema de tablas, datos base y seed
+├── middlewares/         # auth (jwt + rbac), validar (zod), limitadores, errores
+├── validators/          # esquemas zod por módulo
+├── repositories/        # sql puro por tabla
+├── services/            # reglas de negocio
+├── controllers/         # http <-> servicios
+├── routes/              # rutas por módulo + router /api
+├── app.js               # crearApp(): helmet -> cors -> rate limit -> json -> rutas -> errores
+└── index.js             # arranque
+```
 
-### 1. Ejecutar solo el Backend (para probar la API y Swagger)
+Flujo de una petición: `route → validar (zod) → verificarToken / autorizarRoles → controller → service → repository → libSQL`.
+
+## Seguridad
+
+- **Sin contraseñas en el código.** La única cuenta inicial es un `ADMIN` creado desde `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Las demás cuentas solo las crea un `ADMIN` (no hay registro público).
+- **Política de contraseñas:** 12 a 72 caracteres, con letras y números.
+- **Sesiones revocables:** cada JWT lleva la `tokenVersion` del usuario; cerrar sesión global (`POST /auth/logout`) o cambiar la contraseña invalida todos los tokens anteriores.
+- **Fuerza bruta:** rate limit por IP en `/auth/login` (solo cuentan los fallos) + bloqueo progresivo por cuenta desde el 5.º intento fallido (15, 30, 60 min… máx. 24 h).
+- **Privacidad en soporte:** solo `ADMIN` ve todos los tickets; el resto de las cuentas ve únicamente los suyos.
+- **Arranque seguro:** en producción (o con base de datos remota) el servidor no arranca sin `JWT_SECRET` (≥ 32 caracteres) y `FRONTEND_URL`.
+- Headers `helmet` con CSP `default-src 'none'`, body JSON limitado a 100 kb y errores sin detalles internos.
+
+## Roles (RBAC)
+
+| Módulo | `ADMIN` | `CUERPO_TECNICO` | `ANALISTA_LECTURA` |
+|---|---|---|---|
+| Plantel | CRUD | Lectura | Lectura |
+| Directrices | Crear / editar / borrar | Crear / editar / borrar | Lectura |
+| Formaciones | CRUD | Crear / editar | Lectura |
+| Centro médico | CRUD | Crear / editar / alta | Sin acceso (403) |
+| Calendario | CRUD | Lectura | Lectura |
+| Soporte | Todos los tickets + gestión | Sus tickets | Sus tickets |
+| Cuentas | Crear / listar | — | — |
+
+## Endpoints
+
+Todas las rutas, salvo `health` y `login`, requieren `Authorization: Bearer <token>`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/health` | Estado del servicio y de la base de datos |
+| POST | `/api/v1/auth/login` | `{ correo, password }` → `{ token, usuario }` |
+| GET | `/api/v1/auth/me` | Valida la sesión y entrega un token renovado |
+| POST | `/api/v1/auth/logout` | Cierre de sesión global (invalida todos los tokens) |
+| PUT | `/api/v1/auth/password` | `{ passwordActual, passwordNueva }` |
+| GET · POST | `/api/v1/usuarios` | Listar / crear cuentas (solo `ADMIN`) |
+| GET · POST | `/api/v1/jugadores` | Plantel |
+| GET · PUT · DELETE | `/api/v1/jugadores/:id` | Jugador puntual |
+| GET · POST | `/api/v1/jugadores/:id/directrices` | Directrices tácticas del jugador |
+| PUT · DELETE | `/api/v1/directrices/:id` | Editar / borrar directriz |
+| GET | `/api/v2/jugadores` | Plantel con directrices anidadas y promedio |
+| GET · POST | `/api/v1/formaciones` | Pizarra táctica |
+| PUT · DELETE | `/api/v1/formaciones/:id` | Ajustes, titulares y suplentes |
+| GET · POST | `/api/v1/medico` | Fichas clínicas |
+| PUT · DELETE | `/api/v1/medico/:id` | Editar / borrar ficha |
+| PATCH | `/api/v1/medico/:id/alta` | Alta médica (sincroniza el estado del jugador) |
+| GET · POST | `/api/v1/partidos` | Calendario (`?tipo=proximo\|anterior`) |
+| GET · PUT · DELETE | `/api/v1/partidos/:id` | Partido puntual |
+| GET · POST | `/api/v1/soporte` | Tickets (`?estado=Abierto\|En Revisión\|Resuelto`) |
+| PATCH | `/api/v1/soporte/:id/estado` | Cambiar estado (solo `ADMIN`) |
+| DELETE | `/api/v1/soporte/:id` | Eliminar ticket (solo `ADMIN`) |
+
+Errores siempre en JSON: `{ ok: false, mensaje, errores?: [{ campo, mensaje }] }` con códigos `400`, `401`, `403`, `404`, `409`, `413`, `429` o `500`.
+
+## Desarrollo local
+
 ```bash
 npm install
-npm run dev
+cp .env.example .env      # completa SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD
+npm run dev               # http://localhost:3001 (crea albometrics.db y el admin inicial)
 ```
-- Servidor activo en: `http://localhost:3001`
-- Documentación Swagger: `http://localhost:3001/api-docs`
-- Chequeo de salud: `http://localhost:3001/api/health`
 
-Comandos útiles:
-- `npm test` — Corre las 6 pruebas automatizadas sin tocar tu base real.
-- `npm run seed` — Reinicia `cc_analytics.db` con los datos iniciales de fábrica.
+| Comando | Descripción |
+|---|---|
+| `npm run dev` | Servidor con recarga automática (lee `.env`) |
+| `npm start` | Servidor en modo producción (variables desde el entorno) |
+| `npm run seed` | Reinicia los datos deportivos de ejemplo (nunca borra cuentas) |
+| `npm test` | Todas las pruebas (base `:memory:`, no toca tu base local) |
+| `npm run test:unit` / `npm run test:integration` | Por tipo |
 
-### 2. Ejecutarlo junto al Frontend React (`albometrics-web`)
-Necesitas **2 terminales** abiertas al mismo tiempo:
-1. **Terminal 1 (Backend — puerto `3001`):**
-   ```bash
-   cd albometrics-api
-   npm run dev
-   ```
-2. **Terminal 2 (Frontend — puerto `5173`):**
-   ```bash
-   cd albometrics-web
-   npm run dev
-   ```
-Luego abre `http://localhost:5173` en tu navegador.
+## Variables de entorno
+
+Ver [`.env.example`](./.env.example).
+
+| Variable | Obligatoria en producción | Descripción |
+|---|---|---|
+| `JWT_SECRET` | Sí (≥ 32 caracteres) | Clave de firma de los JWT |
+| `FRONTEND_URL` | Sí | Orígenes permitidos por CORS (separados por coma) |
+| `DATABASE_URL` | Sí | `libsql://...` (Turso) o `file:albometrics.db` |
+| `DATABASE_AUTH_TOKEN` | Con Turso | Token de la base de datos |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Para crear el admin inicial | Solo se usan si la cuenta aún no existe |
+| `JWT_EXPIRES_IN` | No (`2h`) | Duración del token |
+| `TRUST_PROXY` | No (`1` en producción) | Saltos de proxy de confianza para leer la IP real |

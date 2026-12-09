@@ -2,12 +2,12 @@
 
 ## Contexto y Proposito
 - Proyecto personal: backend RESTful de la plataforma deportiva **AlboMetrics (Colo-Colo)**.
-- Conecta el frontend React (`c:\albometrics-web`) con una API REST sobre base de datos relacional SQLite, autenticacion JWT, control de acceso por roles (RBAC) y documentacion Swagger.
-- Herramientas y stack: Node.js (ES Modules), Express, CORS, SQLite (`sql.js` persistido en `cc_analytics.db`), `jsonwebtoken` + `bcryptjs`, y `swagger-ui-express` (`/api-docs`).
-- Comandos: `npm start` | `npm run dev` | `npm run seed` | `npm test` (`node --test tests/api.test.js`) | `node --check <archivo>`
+- Conecta el frontend React (`c:\albometrics-web`) con una API REST sobre libSQL/SQLite (Turso en produccion), autenticacion JWT con tokenVersion y control de acceso por roles (RBAC).
+- Herramientas y stack: Node.js 22+ (ES Modules), Express 5, `@libsql/client`, Zod 4, `helmet`, `cors` (lista blanca), `express-rate-limit`, `jsonwebtoken` + `bcryptjs` (async). Sin Swagger en runtime: los endpoints se documentan en `README.md`.
+- Comandos: `npm start` | `npm run dev` | `npm run seed` | `npm test` (`node --test` unitarias + integracion) | `npm run test:unit` | `npm run test:integration` | `node --check <archivo>`
 
 ## Arquitectura y Roles (RBAC)
-- Capas: `src/config/`, `src/database/`, `src/middlewares/`, `src/controllers/`, `src/routes/`, `src/index.js`.
+- Capas: `src/config/`, `src/database/`, `src/middlewares/`, `src/validators/`, `src/repositories/`, `src/services/`, `src/controllers/`, `src/routes/`, `src/app.js`, `src/index.js`.
 - Roles base: `ADMIN` (acceso total CRUD), `CUERPO_TECNICO` (lectura + directrices, formaciones, medico), `ANALISTA_LECTURA` (lectura plantel/formaciones/partidos + crear soporte; 403 en medico).
 
 ## Lineamientos

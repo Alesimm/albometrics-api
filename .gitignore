@@ -1,8 +1,13 @@
 node_modules/
 .env
+.env.*
+!.env.example
 *.log
 npm-debug.log*
 dist/
 coverage/
 .DS_Store
 *.db
+*.db-journal
+*.db-wal
+*.db-shm

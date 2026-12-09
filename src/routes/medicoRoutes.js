@@ -1,26 +1,20 @@
-// rutas del centro medico montadas en /api/v1/medico.
-// solo pueden entrar admin y cuerpo tecnico por confidencialidad clinica; eliminar queda exclusivo para admin.
+// rutas del centro medico (/api/v1/medico).
+// solo admin y cuerpo tecnico por confidencialidad clinica (analista recibe 403); borrar es solo admin.
 
 import { Router } from "express";
-import {
-  listarRegistrosMedicos,
-  crearRegistroMedico,
-  actualizarRegistroMedico,
-  darAltaMedica,
-  eliminarRegistroMedico,
-} from "../controllers/medicoController.js";
-import { verificarToken, autorizarRoles } from "../middlewares/authMiddleware.js";
+import * as c from "../controllers/medicoController.js";
+import { verificarToken, autorizarRoles } from "../middlewares/auth.js";
+import { validar } from "../middlewares/validar.js";
+import { paramsId } from "../validators/comunes.js";
+import { crearRegistroSchema, actualizarRegistroSchema } from "../validators/medicoValidator.js";
 
 const router = Router();
 
-// requiere sesion iniciada y rol clinico o administrativo (analista_lectura recibe 403)
-router.use(verificarToken);
-router.use(autorizarRoles("ADMIN", "CUERPO_TECNICO"));
-
-router.get("/", listarRegistrosMedicos);
-router.post("/", crearRegistroMedico);
-router.put("/:id", actualizarRegistroMedico);
-router.patch("/:id/alta", darAltaMedica);
-router.delete("/:id", autorizarRoles("ADMIN"), eliminarRegistroMedico);
+router.use(verificarToken, autorizarRoles("ADMIN", "CUERPO_TECNICO"));
+router.get("/", c.listarRegistrosMedicos);
+router.post("/", validar({ body: crearRegistroSchema }), c.crearRegistroMedico);
+router.put("/:id", validar({ params: paramsId, body: actualizarRegistroSchema }), c.actualizarRegistroMedico);
+router.patch("/:id/alta", validar({ params: paramsId }), c.darAltaMedica);
+router.delete("/:id", autorizarRoles("ADMIN"), validar({ params: paramsId }), c.eliminarRegistroMedico);
 
 export default router;
