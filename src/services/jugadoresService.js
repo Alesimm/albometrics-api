@@ -50,8 +50,9 @@ export async function crearJugador(datos) {
 }
 
 export async function actualizarJugador(id, cambios) {
-  await obtenerJugadorOFallar(id);
-  if (cambios.dorsal !== undefined) await validarDorsalLibre(cambios.dorsal, id);
+  const actual = await obtenerJugadorOFallar(id);
+  // solo se valida si el dorsal realmente cambia (la sincronizacion externa puede dejar dorsales repetidos)
+  if (cambios.dorsal !== undefined && cambios.dorsal !== actual.dorsal) await validarDorsalLibre(cambios.dorsal, id);
   await repo.actualizarJugador(id, cambios);
   return repo.buscarJugadorPorId(id);
 }

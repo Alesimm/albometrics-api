@@ -1,5 +1,5 @@
 // reglas de autenticacion: login con bloqueo progresivo, emision de jwt con tokenVersion,
-// cierre de sesion global, cambio de contraseña y creacion de cuentas (solo admin).
+// cierre de sesion global, cambio de contraseña y alta / baja de cuentas (solo admin).
 
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -11,8 +11,9 @@ import {
   actualizarUsuario,
   incrementarTokenVersion,
   listarUsuarios,
+  eliminarUsuario as borrarUsuario,
 } from "../repositories/usuariosRepository.js";
-import { ErrorHttp } from "../utils/errorHttp.js";
+import { ErrorHttp, noEncontrado } from "../utils/errorHttp.js";
 import { generarId } from "../utils/ids.js";
 
 const RONDAS_BCRYPT = 10;
@@ -118,3 +119,12 @@ export async function crearUsuario({ nombre, correo, password, rol, cargo }) {
 }
 
 export const obtenerUsuarios = () => listarUsuarios();
+
+// baja de una cuenta: un admin no puede eliminarse a si mismo (siempre queda al menos un admin)
+export async function eliminarUsuario(id, idSolicitante) {
+  if (id === idSolicitante) throw new ErrorHttp(400, "No puedes eliminar tu propia cuenta.");
+  const fila = await buscarUsuarioPorId(id);
+  if (!fila) throw noEncontrado("Cuenta no encontrada.");
+  await borrarUsuario(id);
+  return usuarioPublico(fila);
+}
